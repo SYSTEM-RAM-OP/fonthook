@@ -1,0 +1,19 @@
+# build output
+bin/
+obj/
+*.user
+*.suo
+*.sdf
+.vs/
+
+# mingw build artifacts
+*.o
+*.obj
+*.dll
+*.lib
+*.exp
+*.pdb
+*.ilk
+
+# runtime logs
+*.log
