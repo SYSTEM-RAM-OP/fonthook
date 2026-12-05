@@ -4,10 +4,6 @@ Windows x64 下的 **JVMTI 原生 agent**：在 Minecraft 进程内 hook `Create
 把游戏读取的字体文件替换成你自己的 TTF，同时自动安装一个指向该字体的资源包。
 无需修改游戏文件，无需安装模组。
 
-```
-java -agentpath:D:\inject\fonthook.dll -jar minecraft.jar
-```
-
 ## 工作原理
 
 1. **IAT 钩子**：启动时枚举进程内模块，只给白名单模块
