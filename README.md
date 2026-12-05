@@ -60,19 +60,18 @@ x86_64-w64-mingw32-gcc -O2 -shared -o fonthook.dll ^
 
 ## 部署
 
+> **注意**：`-agentpath` 不是启动命令，是一段**要填进启动器“JVM 参数”栏的值**。
+> 游戏仍由启动器（PCL / HMCL / 官方启动器）正常启动，这里只负责把字体钩子挂进去。
+
 1. 把 `fonthook.dll` 和一个 `myfont.ttf` 放在同一目录（例如 `D:\inject\`）。
    字体查找顺序：**DLL 所在目录** → 找不到时回退 `D:\inject\myfont.ttf`。
-2. 在启动器里加 JVM 参数（**必须加在 JVM 参数栏，不是游戏参数栏**）：
+2. 在启动器的“版本设置 → 高级 → **JVM 参数**”栏粘贴这一行（**不要填到“游戏参数”栏**）：
 
    ```
    -agentpath:D:\inject\fonthook.dll
    ```
 
-   或使用全局环境变量（对所有 Java 进程生效）：
-
-   ```
-   setx JAVA_TOOL_OPTIONS "-agentpath:D:\inject\fonthook.dll"
-   ```
+   （保存后由启动器自动写入启动命令，无需也不应该自己敲命令行去启动游戏。）
 
 3. 启动游戏后，日志写在 `D:\inject\fonthook_debug.log`。
 
