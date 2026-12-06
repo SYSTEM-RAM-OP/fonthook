@@ -1,11 +1,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
-
 typedef unsigned char  u8;
 typedef unsigned short u16;
 typedef unsigned int   u32;
-
 typedef struct {
     const u8 *src;
     size_t    len;
@@ -14,7 +12,6 @@ typedef struct {
     int       bitcnt;
     int       err;
 } BitIn;
-
 static void bi_init(BitIn *b, const u8 *src, size_t len)
 {
     b->src = src; b->len = len; b->pos = 0;
@@ -42,46 +39,36 @@ static u32 bi_get(BitIn *b, int n)
 }
 
 static void bi_align(BitIn *b) { b->bitbuf = 0; b->bitcnt = 0; }
-
 #define MAXBITS 15
-
 typedef struct {
     u16 count[MAXBITS + 1];
     u16 symbol[288];
 } Huff;
-
 static int huff_build(Huff *h, const u8 *lengths, int n)
 {
     int i, len, left;
     u16 offs[MAXBITS + 1];
-
     for (i = 0; i <= MAXBITS; i++) h->count[i] = 0;
     for (i = 0; i < n; i++) h->count[lengths[i]]++;
-
     if (h->count[0] == n) return 0;
-
     left = 1;
     for (len = 1; len <= MAXBITS; len++) {
         left <<= 1;
         left -= h->count[len];
         if (left < 0) return -1;
     }
-
     offs[1] = 0;
     for (len = 1; len < MAXBITS; len++)
         offs[len + 1] = offs[len] + h->count[len];
-
     for (i = 0; i < n; i++)
         if (lengths[i] != 0)
             h->symbol[offs[lengths[i]]++] = (u16)i;
-
     return left;
 }
 
 static int huff_decode(BitIn *b, const Huff *h)
 {
     int len, code = 0, first = 0, index = 0;
-
     for (len = 1; len <= MAXBITS; len++) {
         code |= (int)bi_get(b, 1);
         if (b->err) return -1;
@@ -94,10 +81,8 @@ static int huff_decode(BitIn *b, const Huff *h)
     }
     return -1;
 }
-
 static Huff g_lenfix, g_distfix;
 static int  g_fix_ready = 0;
-
 static void build_fixed(void)
 {
     u8 l[288];
@@ -107,47 +92,38 @@ static void build_fixed(void)
     for (; i < 280; i++) l[i] = 7;
     for (; i < 288; i++) l[i] = 8;
     huff_build(&g_lenfix, l, 288);
-
     u8 d[30];
     for (i = 0; i < 30; i++) d[i] = 5;
     huff_build(&g_distfix, d, 30);
     g_fix_ready = 1;
 }
-
 static const u16 LEN_BASE[29] = {
     3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,
     131,163,195,227,258 };
 static const u8 LEN_EXTRA[29] = {
     0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0 };
-
 static const u16 DIST_BASE[30] = {
     1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,
     2049,3073,4097,6145,8193,12289,16385,24577 };
 static const u8 DIST_EXTRA[30] = {
     0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13 };
-
 static const u8 CLORDER[19] = {
     16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15 };
-
 static int read_dynamic(BitIn *b, Huff *lenh, Huff *disth)
 {
     u8 cl[19];
     int i, nlen, ndist, ncode;
-
     nlen  = (int)bi_get(b, 5) + 257;
     ndist = (int)bi_get(b, 5) + 1;
     ncode = (int)bi_get(b, 4) + 4;
     if (b->err) return -1;
     if (nlen > 286 || ndist > 30) return -1;
-
     memset(cl, 0, sizeof(cl));
     for (i = 0; i < ncode; i++)
         cl[CLORDER[i]] = (u8)bi_get(b, 3);
     if (b->err) return -1;
-
     Huff clh;
     if (huff_build(&clh, cl, 19) < 0) return -1;
-
     u8 lengths[288 + 30];
     memset(lengths, 0, sizeof(lengths));
     int total = nlen + ndist;
@@ -171,7 +147,6 @@ static int read_dynamic(BitIn *b, Huff *lenh, Huff *disth)
         }
         if (b->err) return -1;
     }
-
     if (huff_build(lenh, lengths, nlen) < 0) return -1;
     if (huff_build(disth, lengths + nlen, ndist) < 0) return -1;
 #ifdef INFLATE_TEST
@@ -193,17 +168,13 @@ long inflate_raw(const u8 *src, size_t srclen, u8 *dst, size_t dstcap)
 {
     BitIn b;
     size_t out = 0;
-
     if (!g_fix_ready) build_fixed();
     bi_init(&b, src, srclen);
-
     for (;;) {
         int final = (int)bi_get(&b, 1);
         int type  = (int)bi_get(&b, 2);
         if (b.err) return -1;
-
         if (type == 0) {
-
             bi_align(&b);
             if (b.pos + 4 > b.len) return -1;
             u16 blen = (u16)(b.src[b.pos] | (b.src[b.pos + 1] << 8));
@@ -268,12 +239,10 @@ long inflate_raw(const u8 *src, size_t srclen, u8 *dst, size_t dstcap)
         } else {
             return -1;
         }
-
         if (final) break;
     }
     return (long)out;
 }
-
 #ifdef INFLATE_TEST
 int main(int argc, char **argv)
 {
@@ -284,7 +253,6 @@ int main(int argc, char **argv)
     u8 *buf = (u8 *)malloc(n);
     if (fread(buf, 1, n, f) != (size_t)n) { perror("read"); return 2; }
     fclose(f);
-
     u8 *out = (u8 *)malloc(1 << 20);
     long got = inflate_raw(buf, n, out, 1 << 20);
     if (got < 0) { fprintf(stderr, "inflate failed (stream %ld bytes)\n", n); return 1; }

@@ -87,6 +87,7 @@
     <ClCompile Include="src\fonthook.c" />
     <ClCompile Include="src\fonthook_pack.c" />
     <ClCompile Include="src\inflate.c" />
+    <ClCompile Include="src\fonthook_zip.c" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fonthook.def" />

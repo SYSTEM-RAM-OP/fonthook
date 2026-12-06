@@ -4,14 +4,10 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
-
 long inflate_raw(const unsigned char *src, size_t srclen,
                  unsigned char *dst, size_t dstcap);
-
 extern void RawLogPub(const char *msg);
-
 extern void GetDllDirW(WCHAR *out, int cap);
-
 static void PLog(const char *fmt, ...)
 {
     char buf[2048];
@@ -47,6 +43,7 @@ static void GetGameDirW(WCHAR *out, int cap)
 }
 
 static unsigned ReadU16(const unsigned char *p) { return p[0] | (p[1] << 8); }
+
 static unsigned ReadU32(const unsigned char *p)
 {
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24);
@@ -87,17 +84,14 @@ static int FindVersionJsonDeflate(const WCHAR *jarPath,
     *out = NULL; *outLen = 0;
     if (outMethod) *outMethod = 8;
     if (fileSize < 22) { free(f); return 0; }
-
     long eocd = -1;
     for (long i = (long)fileSize - 22; i >= 0; i--) {
         if (f[i] == 0x50 && f[i + 1] == 0x4b && f[i + 2] == 0x05 && f[i + 3] == 0x06) { eocd = i; break; }
     }
     if (eocd < 0) { free(f); return 0; }
-
     unsigned cdCount = ReadU16(f + eocd + 10);
     unsigned cdOffset = ReadU32(f + eocd + 16);
     (void)cdCount;
-
     size_t p = cdOffset;
     size_t n = 0;
     while (p + 46 <= fileSize) {
@@ -112,7 +106,6 @@ static int FindVersionJsonDeflate(const WCHAR *jarPath,
             for (unsigned k = 0; k < nlen; k++) name[k] = (char)f[p + 46 + k];
             name[nlen] = 0;
             if (strcmp(name, "version.json") == 0 && (method == 8 || method == 0)) {
-
                 if (lho + 30 + nlen + elen + csize <= fileSize) {
                     unsigned char *raw = (unsigned char *)malloc(csize ? csize : 1);
                     if (raw) {
@@ -135,7 +128,6 @@ static int FindVersionJsonDeflate(const WCHAR *jarPath,
 static void ParseVersionId(const unsigned char *json, size_t len, char *out, int cap)
 {
     out[0] = 0;
-
     for (size_t i = 0; i + 4 < len; i++) {
         if (json[i] == '"' && json[i + 1] == 'i' && json[i + 2] == 'd' && json[i + 3] == '"') {
             size_t j = i + 4;
@@ -180,7 +172,6 @@ static void VersionFromDirName(const WCHAR *gameDir, char *out, int cap)
 static void DetectVersion(const WCHAR *gameDir, char *versionOut, int cap)
 {
     versionOut[0] = 0;
-
     WCHAR pat[MAX_PATH];
     wsprintfW(pat, L"%s\\*.jar", gameDir);
     WIN32_FIND_DATAW fd;
@@ -218,7 +209,6 @@ static void DetectVersion(const WCHAR *gameDir, char *versionOut, int cap)
 
 static int CompareVer(const char *a, const char *b)
 {
-
     int seg[6];
     const char *p[2];
     p[0] = a; p[1] = b;
@@ -239,7 +229,6 @@ static int CompareVer(const char *a, const char *b)
 
 static int PackFormatOf(const char *ver)
 {
-
     if (CompareVer(ver, "26.0") >= 0) return 65;
     if (CompareVer(ver, "1.21.9") >= 0) return 65;
     if (CompareVer(ver, "1.21.7") >= 0) return 64;
@@ -307,11 +296,10 @@ static int CopyFont(const WCHAR *srcDir, const WCHAR *destPath)
     if (GetFileAttributesW(src) == INVALID_FILE_ATTRIBUTES) return 0;
     return CopyFileW(src, destPath, FALSE) ? 1 : 0;
 }
-
 #define PACK_NAME "FonthookFont"
-
-#define FONT_SIZE_STR "10.0"
-
+#define FONT_SIZE_STR "12.0"
+#define FONT_OVERSAMPLE_STR "4.0"
+#define FONT_SHIFT_STR "0.0,0.0"
 static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
 {
     WCHAR optPath[MAX_PATH];
@@ -319,7 +307,6 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
     HANDLE h = CreateFileW(optPath, GENERIC_READ | GENERIC_WRITE, 0, NULL,
                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE) return;
-
     LARGE_INTEGER sz;
     GetFileSizeEx(h, &sz);
     size_t cap = sz.QuadPart + 8192;
@@ -329,7 +316,6 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
     DWORD got = 0;
     ReadFile(h, buf, (DWORD)sz.QuadPart, &got, NULL);
     buf[got] = 0;
-
     char *srcp = buf;
     char *dstp = out;
     int wroteResource = 0;
@@ -338,12 +324,9 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
         char *nl = strchr(srcp, '\n');
         int hasNl = (nl != NULL);
         int linelen = (int)(nl ? nl - srcp : strlen(srcp));
-
         int trim = linelen;
         if (trim > 0 && srcp[trim - 1] == '\r') trim--;
-
         if (strncmp(srcp, "resourcePacks:", 14) == 0) {
-
             char *entries[64];
             int n = 0;
             char tmp[4096];
@@ -361,7 +344,6 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
                          if (n < 64) entries[n++] = e; else free(e); }
                 q = close + 1;
             }
-
             for (int i = 0; i < n; i++) {
                 if (strcmp(entries[i], "file/CustomFont") == 0 ||
                     strstr(entries[i], "fonthook_font") ||
@@ -371,7 +353,6 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
                     free(entries[i]); entries[i] = NULL;
                 }
             }
-
             dstp += sprintf(dstp, "resourcePacks:[");
             int wrote = 0;
             for (int i = 0; i < n; i++) {
@@ -388,14 +369,15 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
                     free(entries[i]);
                 }
             }
-            if (wrote) *dstp++ = ',';
-            dstp += sprintf(dstp, "\"%s\"", packEntry);
+            if (packEntry && *packEntry) {
+                if (wrote) *dstp++ = ',';
+                dstp += sprintf(dstp, "\"%s\"", packEntry);
+            }
             *dstp++ = ']';
             wroteResource = 1;
         } else if (strncmp(srcp, "incompatibleResourcePacks:", 26) == 0) {
             dstp += sprintf(dstp, "incompatibleResourcePacks:[]");
         } else if (strncmp(srcp, "forceUnicodeFont:", 17) == 0) {
-
             dstp += sprintf(dstp, "forceUnicodeFont:false");
             wroteForceUnicode = 1;
         } else {
@@ -404,7 +386,6 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
         if (hasNl) { *dstp++ = '\n'; }
         srcp += linelen + (hasNl ? 1 : 0);
     }
-
     if (!wroteForceUnicode) {
         dstp += sprintf(dstp, "forceUnicodeFont:false\n");
     }
@@ -414,7 +395,6 @@ static void RewriteOptions(const WCHAR *gameDir, const char *packEntry)
     CloseHandle(h);
     free(buf); free(out);
 }
-
 #if 0
 static void InstallLegacyFontPack(const WCHAR *gameDir)
 {
@@ -422,71 +402,140 @@ static void InstallLegacyFontPack(const WCHAR *gameDir)
     wsprintfW(rpDir, L"%s\\resourcepacks", gameDir);
     EnsureDir(rpDir);
     wsprintfW(zipPath, L"%s\\FonthookFont18.zip", rpDir);
-
     if (WriteBytes(zipPath, FONT18_ZIP, FONT18_ZIP_LEN))
         PLog("[fonthook] 已写入 1.8 位图字体包 %ls (%d 字节)", zipPath, (int)FONT18_ZIP_LEN);
     else
         PLog("[fonthook] 写入 1.8 位图字体包失败: %ls", zipPath);
-
     RewriteOptions(gameDir, "FonthookFont18.zip");
     PLog("[fonthook] options.txt 已更新，加入 FonthookFont18.zip");
 }
 #endif
+extern int JarEmbedFont(const WCHAR *jarPath, const WCHAR *fontPath,
+                        const char *jsonText, const char *markerEntry);
+extern int JarHasEntry(const WCHAR *jarPath, const char *name);
+extern int JarEmbeddedJsonMatches(const WCHAR *jarPath, const char *jsonText);
+extern int JarBackupOnce(const WCHAR *jarPath);
+static void ChopLast(WCHAR *p)
+{
+    size_t n = wcslen(p);
+    while (n > 0 && p[n - 1] == L'\\') p[--n] = 0;
+    while (n > 0 && p[n - 1] != L'\\') n--;
+    if (n > 0) p[n - 1] = 0;
+}
+
+static int TryEmbed(const WCHAR *jarPath, const WCHAR *fontPath, const char *json)
+{
+    if (GetFileAttributesW(jarPath) == INVALID_FILE_ATTRIBUTES) return 0;
+    if (!JarHasEntry(jarPath, "assets/minecraft/font/default.json")) return 0;
+    if (JarHasEntry(jarPath, "assets/minecraft/font/fonthook.ttf")) {
+        if (JarEmbeddedJsonMatches(jarPath, json)) {
+            PLog("[fonthook] 已嵌入过，跳过: %ls", jarPath);
+            return 1;
+        }
+        PLog("[fonthook] 字体配置有变化，重新嵌入: %ls", jarPath);
+    }
+    JarBackupOnce(jarPath);
+    if (!JarEmbedFont(jarPath, fontPath, json, "assets/minecraft/font/fonthook.ttf")) {
+        PLog("[fonthook] 嵌入失败: %ls", jarPath);
+        return 0;
+    }
+    PLog("[fonthook] 已把字体嵌入客户端 jar: %ls", jarPath);
+    return 1;
+}
+
+static void RemoveOldPack(const WCHAR *gameDir)
+{
+    WCHAR d[MAX_PATH];
+    wsprintfW(d, L"%s\\resourcepacks\\" PACK_NAME, gameDir);
+    if (GetFileAttributesW(d) == INVALID_FILE_ATTRIBUTES) return;
+    WCHAR f[MAX_PATH];
+    wsprintfW(f, L"%s\\pack.mcmeta", d); DeleteFileW(f);
+    wsprintfW(f, L"%s\\assets\\minecraft\\font\\default.json", d); DeleteFileW(f);
+    wsprintfW(f, L"%s\\assets\\minecraft\\font\\uniform.json", d); DeleteFileW(f);
+    wsprintfW(f, L"%s\\assets\\minecraft\\font\\myfont.ttf", d); DeleteFileW(f);
+    RemoveDirectoryW(d);
+    PLog("[fonthook] 已移除旧资源包目录 %ls", d);
+}
 
 void InstallCustomFontPack(void)
 {
     WCHAR gameDir[MAX_PATH];
     GetGameDirW(gameDir, MAX_PATH);
-
     char ver[64];
     DetectVersion(gameDir, ver, sizeof(ver));
     int fmt = PackFormatOf(ver);
     PLog("[fonthook] 游戏目录 = %ls", gameDir);
     PLog("[fonthook] 探测版本 = %s (pack_format=%d)", ver[0] ? ver : "(unknown)", fmt);
-
     if (fmt < 15) {
-        PLog("[fonthook] 版本 %s 低于 1.20.1，跳过资源包安装（钩子仍然生效）",
+        PLog("[fonthook] 版本 %s 低于 1.20.1，跳过字体注入（钩子仍然生效）",
              ver[0] ? ver : "(unknown)");
         return;
     }
-
-    WCHAR packDir[MAX_PATH], fontDir[MAX_PATH], mcmeta[MAX_PATH], defJson[MAX_PATH], uniJson[MAX_PATH], fontTtf[MAX_PATH];
-    wsprintfW(packDir, L"%s\\resourcepacks\\" PACK_NAME, gameDir);
-    wsprintfW(fontDir, L"%s\\assets\\minecraft\\font", packDir);
-    wsprintfW(mcmeta,  L"%s\\pack.mcmeta", packDir);
-    wsprintfW(defJson, L"%s\\assets\\minecraft\\font\\default.json", packDir);
-    wsprintfW(uniJson, L"%s\\assets\\minecraft\\font\\uniform.json", packDir);
-    wsprintfW(fontTtf, L"%s\\assets\\minecraft\\font\\myfont.ttf", packDir);
-
-    EnsureDir(fontDir);
-
-    char mcmetaBuf[1024];
-    if (fmt >= 65) {
-
-        sprintf(mcmetaBuf,
-                "{\"pack\":{\"description\":{\"text\":\"Fonthook Custom TTF Font\"},\"min_format\":65,\"max_format\":999}}");
-    } else {
-
-        sprintf(mcmetaBuf,
-                "{\"pack\":{\"description\":{\"text\":\"Fonthook Custom TTF Font\"},\"pack_format\":%d,\"supported_formats\":{\"min_inclusive\":%d,\"max_inclusive\":999}}}",
-                fmt, fmt);
-    }
-    WriteUtf8(mcmeta, mcmetaBuf);
-
-    WriteUtf8(defJson,
-              "{\"providers\":[{\"type\":\"ttf\",\"file\":\"minecraft:myfont.ttf\",\"size\":" FONT_SIZE_STR ",\"oversample\":2.0}]}");
-
-    WriteUtf8(uniJson,
-              "{\"providers\":[{\"type\":\"ttf\",\"file\":\"minecraft:myfont.ttf\",\"size\":" FONT_SIZE_STR ",\"oversample\":2.0}]}");
-
-    WCHAR dllDir[MAX_PATH];
+    WCHAR dllDir[MAX_PATH], fontPath[MAX_PATH];
     GetDllDirW(dllDir, MAX_PATH);
-    if (!CopyFont(dllDir, fontTtf)) {
-        PLog("[fonthook] 未找到 DLL 旁的 myfont.ttf（在 %ls 目录）", dllDir);
+    wsprintfW(fontPath, L"%s\\myfont.ttf", dllDir);
+    if (GetFileAttributesW(fontPath) == INVALID_FILE_ATTRIBUTES) {
+        PLog("[fonthook] 未找到字体 %ls，跳过注入", fontPath);
+        return;
     }
-
-    PLog("[fonthook] 已写入资源包 %ls (pack_format=%d)", packDir, fmt);
-
-    RewriteOptions(gameDir, "file/" PACK_NAME);
-    PLog("[fonthook] options.txt 已更新，加入 file/" PACK_NAME);
+    char json[512];
+    sprintf(json,
+            "{\"providers\":[{\"type\":\"ttf\",\"file\":\"minecraft:fonthook.ttf\","
+            "\"size\":" FONT_SIZE_STR ",\"oversample\":" FONT_OVERSAMPLE_STR
+            ",\"shift\":[" FONT_SHIFT_STR "]}]}");
+    int ok = 0;
+    WCHAR mcRoot[MAX_PATH];
+    wcsncpy(mcRoot, gameDir, MAX_PATH - 1); mcRoot[MAX_PATH - 1] = 0;
+    ChopLast(mcRoot);
+    ChopLast(mcRoot);
+    WCHAR pat[MAX_PATH];
+    wsprintfW(pat, L"%s\\*.jar", gameDir);
+    WIN32_FIND_DATAW fd;
+    HANDLE fh = FindFirstFileW(pat, &fd);
+    if (fh != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            WCHAR p[MAX_PATH];
+            wsprintfW(p, L"%s\\%s", gameDir, fd.cFileName);
+            if (TryEmbed(p, fontPath, json)) ok = 1;
+        } while (FindNextFileW(fh, &fd));
+        FindClose(fh);
+    }
+    WCHAR clientDirPat[MAX_PATH];
+    wsprintfW(clientDirPat, L"%s\\libraries\\net\\minecraft\\client\\*", mcRoot);
+    fh = FindFirstFileW(clientDirPat, &fd);
+    if (fh != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            if (fd.cFileName[0] == L'.') continue;
+            if (ver[0]) {
+                WCHAR verW[64];
+                MultiByteToWideChar(CP_UTF8, 0, ver, -1, verW, 64);
+                if (wcsnicmp(fd.cFileName, verW, wcslen(verW)) != 0) continue;
+            }
+            WCHAR jarPat[MAX_PATH];
+            wsprintfW(jarPat, L"%s\\libraries\\net\\minecraft\\client\\%s\\*.jar",
+                      mcRoot, fd.cFileName);
+            WIN32_FIND_DATAW jd;
+            HANDLE jh = FindFirstFileW(jarPat, &jd);
+            if (jh == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (jd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+                if (!wcsstr(jd.cFileName, L"extra")) continue;
+                WCHAR p[MAX_PATH];
+                wsprintfW(p, L"%s\\libraries\\net\\minecraft\\client\\%s\\%s",
+                          mcRoot, fd.cFileName, jd.cFileName);
+                if (TryEmbed(p, fontPath, json)) ok = 1;
+            } while (FindNextFileW(jh, &jd));
+            FindClose(jh);
+        } while (FindNextFileW(fh, &fd));
+        FindClose(fh);
+    }
+    if (!ok) {
+        PLog("[fonthook] 没有找到可注入的原版客户端 jar（字体未安装）");
+        return;
+    }
+    RemoveOldPack(gameDir);
+    RewriteOptions(gameDir, NULL);
+    PLog("[fonthook] options.txt 已清理旧资源包条目");
 }

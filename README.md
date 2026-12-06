@@ -1,8 +1,9 @@
 # Fonthook
 
 Windows x64 下的 **JVMTI 原生 agent**：在 Minecraft 进程内 hook `CreateFileW`，
-把游戏读取的字体文件替换成你自己的 TTF，同时自动安装一个指向该字体的资源包。
-无需修改游戏文件，无需安装模组。
+把游戏读取的字体文件替换成你自己的 TTF，同时把该字体直接写进客户端 jar 的
+`assets/minecraft/font/`，改写 `default.json` 与 `uniform.json` 指向它。
+无需安装模组、不依赖资源包。
 
 ## 工作原理
 
@@ -13,13 +14,15 @@ Windows x64 下的 **JVMTI 原生 agent**：在 Minecraft 进程内 hook `Create
 2. **字体替换**：当游戏打开 `*.ttf` / `*.otf`，且路径**位于游戏目录内**、
    且落在 `\font\` 或 `\fonts\` 目录下时，改为打开自定义字体。
    系统字体（`C:\Windows\Fonts`）与第三方软件自带字体一律不动。
-3. **资源包装载**：在游戏目录写出 `resourcepacks\FonthookFont\`
-   （`pack.mcmeta` + `assets/minecraft/font/default.json` + `uniform.json` + `myfont.ttf`），
-   并改写 `options.txt`：把 `file/FonthookFont` 放到资源包列表末尾（最高优先级）、
-   清空不兼容列表、把 `forceUnicodeFont` 置为 `false`。
+3. **字体嵌入 jar**：把 DLL 同目录的 `myfont.ttf` 直接写进游戏真正读取的客户端
+   jar（Forge 系读 `libraries\net\minecraft\client\<ver>\client-*-extra.jar`，
+   Fabric / NeoForge 读实例目录里的版本 jar），并改写其
+   `assets/minecraft/font/default.json` 与 `uniform.json` 为 ttf provider。
+   已嵌入且配置未变则跳过（幂等）；字体配置变化会自动重新嵌入。
+   同时清理 `options.txt` 里的旧 `file/FonthookFont` 资源包条目。
 4. **版本适配**：从游戏目录里的 `*.jar` 里解出 `version.json` 读取版本号
-   （DEFLATE 与 stored 两种都支持，自带 RFC1951 inflate 实现），据此生成对应格式的
-   `pack.mcmeta`。**仅支持 Minecraft 1.20.1 及以上**；更低版本只打钩子、不装资源包。
+   （DEFLATE 与 stored 两种都支持，自带 RFC1951 inflate 实现），据此选择 mcmeta
+   格式。**仅支持 Minecraft 1.20.1 及以上**；更低版本只打钩子、不注入。
 
 ## 目录结构
 
@@ -28,7 +31,8 @@ Fonthook.sln            Visual Studio 解决方案
 Fonthook.vcxproj        项目文件（Release|x64 生成 fonthook.dll）
 Fonthook.def            导出表：Agent_OnLoad / Agent_OnAttach / Agent_OnUnload / FonthookStart
 src/fonthook.c          DllMain、CreateFileW 钩子、IAT 补丁、JVMTI 入口、日志
-src/fonthook_pack.c     版本探测、资源包安装、options.txt 改写
+src/fonthook_pack.c     版本探测、资源包清理、options.txt 改写
+src/fonthook_zip.c      jar 读写：把字体与 font json 嵌入客户端 jar（zip 解析/重写）
 src/inflate.c           手写 raw DEFLATE 解压（读 jar 内 version.json 用）
 ```
 
@@ -101,4 +105,5 @@ x86_64-w64-mingw32-gcc -O2 -shared -o fonthook.dll ^
 - 部分模组（例如 ModernUI）会接管文本渲染并忽略资源包里的 `size` 设置，
   字号以模组自身规则为准；此时可游戏内按 `F3+T` 重载资源包看效果。
 - 只支持 Windows x64；只在 JVM 启动早期加载（`-agentpath` / `-javaagent`）时稳定。
+- 本项目以 **GPL-3.0** 协议发布，详见 `LICENSE`。
   用 `VirtualMachine.loadAgent` 附加到已运行进程会崩在 `System.load` 里面，属已知限制。
